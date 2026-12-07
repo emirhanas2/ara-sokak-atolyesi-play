@@ -2,6 +2,7 @@
   'use strict';
 
   const canvas = document.querySelector('#canvas');
+  const stage = document.querySelector('#game-stage');
   const status = document.querySelector('#status');
   const loader = document.querySelector('#loader');
   const configTag = document.querySelector('#godot-config');
@@ -16,9 +17,35 @@
 
   window.araSafeArea = () => {
     const css = getComputedStyle(safe);
-    return JSON.stringify([parseFloat(css.paddingLeft) / innerWidth, parseFloat(css.paddingTop) / innerHeight,
-      parseFloat(css.paddingRight) / innerWidth, parseFloat(css.paddingBottom) / innerHeight]);
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return '[0,0,0,0]';
+    return JSON.stringify([
+      Math.max(0, parseFloat(css.paddingLeft) - rect.left) / rect.width,
+      Math.max(0, parseFloat(css.paddingTop) - rect.top) / rect.height,
+      Math.max(0, rect.right - (innerWidth - parseFloat(css.paddingRight))) / rect.width,
+      Math.max(0, rect.bottom - (innerHeight - parseFloat(css.paddingBottom))) / rect.height,
+    ]);
   };
+  window.araCanvasHeight = () => stage.clientHeight;
+  window.araVibrate = pattern => {
+    try { return Boolean(navigator.vibrate?.(pattern)); } catch (_) { return false; }
+  };
+
+  function resizeCanvas() {
+    if (stage.hidden) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const width = Math.max(2, Math.round(stage.clientWidth * dpr));
+    const height = Math.max(2, Math.round(stage.clientHeight * dpr));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+  }
+  new ResizeObserver(resizeCanvas).observe(stage);
+  window.addEventListener('resize', resizeCanvas);
+  if ('serviceWorker' in navigator) {
+    const build = document.querySelector('meta[name="ara-build"]')?.content || 'local';
+    navigator.serviceWorker.register('./workshop-sw.js?v=' + encodeURIComponent(build)).catch(() => {});
+  }
+
   const offlineKey = 'ara-sokak:offline-checkpoint';
   window.araOffline = {
     read() {
@@ -80,7 +107,7 @@
   function preview(reason, showGuide = true) {
     clearInterval(tipTimer);
     document.body.classList.remove("playing");
-    canvas.hidden = true;
+    stage.hidden = true;
     loader.hidden = true;
     if (!status.isConnected) document.body.append(status);
     status.hidden = false;
@@ -118,7 +145,8 @@
     }
     // Godot measures canvas dimensions when starting.
     document.body.classList.add("playing");
-    canvas.hidden = false;
+    stage.hidden = false;
+    resizeCanvas();
     try {
       const engine = new Engine(config);
       await engine.startGame({

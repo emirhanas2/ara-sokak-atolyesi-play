@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Ara Sokak Atölyesi",
+  "short_name": "Ara Sokak",
+  "description": "Bir Japon ara sokağında, kendi hızında tamir ve temizlik.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1ead8",
+  "theme_color": "#101a34",
+  "icons": [
+    {"src": "./pwa-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "./index.icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

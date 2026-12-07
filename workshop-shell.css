@@ -9,7 +9,12 @@
 html, body { margin: 0; min-height: 100%; overscroll-behavior: none; user-select: none; }
 body { -webkit-user-select: none; }
 body.playing { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
-#canvas { position: fixed; inset: 0; display: block; width: 100% !important; height: 100% !important; outline: none; touch-action: none; }
+#canvas { position: absolute; inset: 0; display: block; width: 100% !important; height: 100% !important; outline: none; touch-action: none; }
+#game-stage { position: fixed; inset: 0; margin: auto; overflow: hidden; background: #101a34; }
+@media (hover: hover) and (pointer: fine), (orientation: landscape), (min-aspect-ratio: 5/8) {
+  body.playing { background: #192039; }
+  #game-stage { width: min(100vw, 56.25dvh); height: min(100dvh, 177.7778vw); box-shadow: 0 0 0 1px #4a5278, 0 12px 70px #060b20; }
+}
 #safe-area { position: fixed; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); pointer-events: none; visibility: hidden; }
 #status { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
 .loading, .fallback { background: #fff9ec; border: 1px solid #d8c6aa; border-radius: 26px; padding: clamp(22px, 5vw, 42px); box-shadow: 0 16px 50px #3d211315; }

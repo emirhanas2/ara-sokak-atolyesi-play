@@ -3,17 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f1ead8">
+  <meta name="theme-color" content="#101a34">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ara Sokak">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./index.apple-touch-icon.png">
   <title>Ara Sokak Atölyesi</title>
   <link rel="icon" href="./index.icon.png">
   <link rel="stylesheet" href="./workshop-shell.css">
   <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <script defer src="./analytics-config.js"></script><script defer src="./analytics.js"></script><script defer src="./photo-share.js"></script>
-  <meta name="ara-build" content="f4085bd68e87">
+  <meta name="ara-build" content="3621205aceb4">
 </head>
 <body>
-  <canvas id="canvas" tabindex="0" aria-label="Ara Sokak Atölyesi" hidden></canvas>
+  <div id="game-stage" hidden>
+    <canvas id="canvas" tabindex="0" aria-label="Ara Sokak Atölyesi"></canvas>
+  </div>
   <i id="safe-area" aria-hidden="true"></i>
   <main id="status">
     <section class="loading" id="loader">
@@ -42,7 +49,7 @@
       </div>
     </section>
   </main>
-  <script id="godot-config" type="application/json" data-engine="index.js">{"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":11745144,"index.wasm":38047590},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}</script>
+  <script id="godot-config" type="application/json" data-engine="index.js">{"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":11765604,"index.wasm":38047590},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}</script>
   <script src="./workshop-shell.js"></script>
 </body>
 </html>
