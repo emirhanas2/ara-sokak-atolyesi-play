@@ -33,7 +33,7 @@
 
   function resizeCanvas() {
     if (stage.hidden) return;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, 4);
     const width = Math.max(2, Math.round(stage.clientWidth * dpr));
     const height = Math.max(2, Math.round(stage.clientHeight * dpr));
     if (canvas.width !== width) canvas.width = width;
