@@ -1,12 +1,13 @@
 'use strict';
 
-const build = "0abc449268e2";
+const build = "22aa5c5e7624";
 const scope = self.registration.scope;
 const prefix = 'ara-workshop:' + scope + ':';
 const cacheName = prefix + build;
+const engine = 'game-' + build;
 const gameFiles = new Set([
-  'index.html', 'index.js', 'index.wasm', 'index.pck',
-  'index.audio.worklet.js', 'index.audio.position.worklet.js',
+  'index.html', engine + '.js', engine + '.wasm', engine + '.pck',
+  engine + '.audio.worklet.js', engine + '.audio.position.worklet.js',
   'workshop-shell.css', 'workshop-shell.js', 'manifest.json',
   'index.icon.png', 'index.apple-touch-icon.png', 'pwa-icon-192.png',
   'photo-share.js', 'analytics.js', 'analytics-config.js',
