@@ -1,6 +1,6 @@
 'use strict';
 
-const build = "fa64a1dbd963";
+const build = "2d7215188abb";
 const scope = self.registration.scope;
 const prefix = 'ara-workshop:' + scope + ':';
 const cacheName = prefix + build;
@@ -60,7 +60,8 @@ self.addEventListener('fetch', event => {
   const name = href.pathname.slice(new URL(scope).pathname.length);
   const navigation = request.mode === 'navigate' && (name === '' || name === 'index.html');
   const theme = /^audio\/(theme_(tokyo|kyoto|neon|rainy|zen)|warm_workshop(_boss)?)\.ogg$/.test(name);
-  if (!navigation && !gameFiles.has(name) && !theme) return;
+  const savedModel = name.startsWith('models-' + build + '/') && /^[a-z\d_-]+\.pck$/.test(name.split('/').at(-1));
+  if (!navigation && !gameFiles.has(name) && !theme && !savedModel) return;
   const versioned = !navigation && (name.startsWith(engine + '.') || href.searchParams.get('v') === build);
   const key = new URL(navigation ? './' : name, scope).href;
   event.respondWith((async () => {

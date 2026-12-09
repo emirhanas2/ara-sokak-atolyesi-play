@@ -33,12 +33,16 @@
   const catalog = document.querySelector('meta[name="ara-catalog"]')?.content;
   if (catalog) {
     window.araCatalogURL = () => window.araAssetURL(catalog);
-    window.araFetchCatalog = async callback => {
+    const models = document.querySelector('meta[name="ara-model-catalog"]')?.content;
+    const modelsTag = document.querySelector('#ara-model-files');
+    const modelIds = new Set(modelsTag ? JSON.parse(modelsTag.textContent) : []);
+    window.araModelURL = id => models && modelIds.has(id) ? window.araAssetURL(models + id + '.pck') : '';
+    window.araFetchCatalog = async (url, callback) => {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 45000);
       let bytes = null;
       try {
-        const response = await fetch(window.araCatalogURL(), { signal: controller.signal, redirect: 'error' });
+        const response = await fetch(url, { signal: controller.signal, redirect: 'error' });
         if (response.ok) bytes = new Uint8Array(await response.arrayBuffer());
       } catch (_) {
         // Let the game keep the settled order open with a retry button.
