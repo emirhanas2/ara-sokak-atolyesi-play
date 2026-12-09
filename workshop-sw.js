@@ -1,6 +1,6 @@
 'use strict';
 
-const build = "f4e780b07a34";
+const build = "bd89cbe7b4ac";
 const scope = self.registration.scope;
 const prefix = 'ara-workshop:' + scope + ':';
 const cacheName = prefix + build;
@@ -10,7 +10,7 @@ const gameFiles = new Set([
   engine + '.audio.worklet.js', engine + '.audio.position.worklet.js',
   'workshop-shell.css', 'workshop-shell.js', 'manifest.json',
   'index.icon.png', 'index.apple-touch-icon.png', 'pwa-icon-192.png',
-  'photo-share.js', 'analytics.js', 'analytics-config.js',
+  'photo-share.js', 'analytics.js', 'analytics-config.js', 'catalog-' + build + '.pck',
 ]);
 
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
@@ -26,10 +26,17 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || !href.href.startsWith(scope) || request.headers.has('Range')) return;
   const name = href.pathname.slice(new URL(scope).pathname.length);
   const navigation = request.mode === 'navigate' && (name === '' || name === 'index.html');
-  if (!navigation && !gameFiles.has(name)) return;
+  const theme = /^audio\/theme_(tokyo|kyoto|neon|rainy|zen)\.ogg$/.test(name);
+  if (!navigation && !gameFiles.has(name) && !theme) return;
+  const versioned = !navigation && (name.startsWith(engine + '.') || href.searchParams.get('v') === build);
   const key = new URL(navigation ? './' : name, scope).href;
   event.respondWith((async () => {
     try {
+      if (versioned) {
+        const cache = await caches.open(cacheName);
+        const cached = await cache.match(key);
+        if (cached) return cached;
+      }
       const response = await fetch(request);
       if (response.ok) {
         const copy = response.clone();

@@ -4,7 +4,20 @@
   if (!config?.gameKey || !config?.gameSecret) return;
 
   const choiceKey = 'ara-playtest-analytics';
-  const acceptedEvents = new Set(['order_accepted', 'cleaning_completed', 'order_delivered']);
+  const acceptedEvents = new Set([
+    'order_accepted', 'first_swipe', 'first_reveal', 'cleaning_completed', 'order_delivered', 'boss_started',
+  ]);
+  const firstTimedEvents = new Set(['first_swipe', 'first_reveal', 'order_delivered']);
+  const pending = [];
+  const sent = new Set();
+  let readyAt = 0;
+
+  function submit(event, ordinal, elapsed) {
+    window.GameAnalytics('addDesignEvent', `web:workshop:${event}:${ordinal}`);
+    if (ordinal === 1 && firstTimedEvents.has(event)) {
+      window.GameAnalytics('addDesignEvent', `web:seconds:${event}`, elapsed);
+    }
+  }
   const readChoice = () => {
     try { return localStorage.getItem(choiceKey); } catch { return null; }
   };
@@ -33,6 +46,7 @@
       initialized = true;
       window.GameAnalytics('configureBuild', config.build);
       window.GameAnalytics('initialize', config.gameKey, config.gameSecret);
+      for (const record of pending.splice(0)) submit(...record);
     };
     sdk.onerror = () => { sdkLoading = false; sdk.remove(); };
     document.head.append(sdk);
@@ -41,9 +55,19 @@
   window.araAnalytics = (event, ordinal) => {
     if (event === 'ready') {
       ready = true;
+      readyAt = performance.now();
       start();
-    } else if (allowed && initialized && acceptedEvents.has(event) && Number.isInteger(ordinal)) {
-      window.GameAnalytics('addDesignEvent', `web:workshop:${event}`, ordinal);
+      return;
+    }
+    if (!ready || !allowed || !acceptedEvents.has(event) || !Number.isInteger(ordinal) || ordinal < 1) return;
+    const eventKey = `${event}:${ordinal}`;
+    if (sent.has(eventKey)) return;
+    sent.add(eventKey);
+    const record = [event, Math.min(ordinal, 50), (performance.now() - readyAt) / 1000];
+    if (initialized) submit(...record);
+    else {
+      if (pending.length < 20) pending.push(record);
+      if (!sdkLoading) start();
     }
   };
 
@@ -64,14 +88,18 @@
     allowed = value;
     writeChoice(value ? 'allow' : 'deny');
     if (value) start();
-    else if (initialized) window.GameAnalytics('setEnabledEventSubmission', false);
+    else {
+      pending.length = 0;
+      if (initialized) window.GameAnalytics('setEnabledEventSubmission', false);
+    }
     panel.close();
   }
   button(panel, 'Reddet', () => choose(false));
   button(panel, 'İzin ver', () => choose(true));
   panel.addEventListener('cancel', event => { event.preventDefault(); choose(false); });
   document.body.append(panel);
-  const settings = button(document.body, 'Analitik tercihi', () => panel.showModal());
-  settings.style.cssText += ';position:fixed;bottom:max(6px,env(safe-area-inset-bottom));right:6px;z-index:10;opacity:.95';
-  if (readChoice() === null) panel.showModal();
+  window.araAnalyticsSettings = () => { if (!panel.open) panel.showModal(); };
+  if (readChoice() === null && new URLSearchParams(location.search).get('playtest') === '1') {
+    window.araAnalyticsSettings();
+  }
 })();

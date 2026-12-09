@@ -14,6 +14,33 @@
     'Her beşinci siparişte mahalleden özel bir müşteri gelir.',
   ];
   const safe = document.querySelector('#safe-area');
+  const build = document.querySelector('meta[name="ara-build"]')?.content || 'local';
+  window.araAssetURL = path => new URL('./' + path + '?v=' + encodeURIComponent(build), location.href).href;
+  const catalog = document.querySelector('meta[name="ara-catalog"]')?.content;
+  if (catalog) {
+    window.araCatalogURL = () => window.araAssetURL(catalog);
+    window.araFetchCatalog = async callback => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 45000);
+      let bytes = null;
+      try {
+        const response = await fetch(window.araCatalogURL(), { signal: controller.signal, redirect: 'error' });
+        if (response.ok) bytes = new Uint8Array(await response.arrayBuffer());
+      } catch (_) {
+        // Let the game keep the settled order open with a retry button.
+      } finally {
+        clearTimeout(timeout);
+      }
+      callback(bytes);
+    };
+  }
+
+  window.araSetLifecycle = callback => {
+    document.addEventListener('visibilitychange', () => callback(document.hidden));
+    window.addEventListener('pagehide', () => callback(true));
+    window.addEventListener('pageshow', () => callback(document.hidden));
+    callback(document.hidden);
+  };
 
   window.araSafeArea = () => {
     const css = getComputedStyle(safe);
@@ -42,7 +69,6 @@
   new ResizeObserver(resizeCanvas).observe(stage);
   window.addEventListener('resize', resizeCanvas);
   if ('serviceWorker' in navigator) {
-    const build = document.querySelector('meta[name="ara-build"]')?.content || 'local';
     navigator.serviceWorker.register('./workshop-sw.js?v=' + encodeURIComponent(build)).catch(() => {});
   }
 
@@ -95,9 +121,10 @@
     document.querySelector('#bar').value = percent;
     document.querySelector('#percent').textContent = percent + '%';
     document.querySelector('#bytes').textContent = totalBytes
-      ? format.format(Math.min(loaded, totalBytes) / 1e6) + ' / ' + format.format(totalBytes / 1e6) + ' MB'
+      ? format.format(Math.min(loaded, totalBytes) / 1e6) + ' / ' + format.format(totalBytes / 1e6) + ' MB işlenen veri'
       : '';
   }
+  let startupTimer;
   let tipIndex = 0;
   const tipTimer = setInterval(() => {
     tipIndex = (tipIndex + 1) % tips.length;
@@ -106,6 +133,7 @@
 
   function preview(reason, showGuide = true) {
     clearInterval(tipTimer);
+    clearTimeout(startupTimer);
     document.body.classList.remove("playing");
     stage.hidden = true;
     loader.hidden = true;
@@ -135,6 +163,13 @@
     return;
   }
 
+  startupTimer = setTimeout(() => {
+    if (status.isConnected && !loader.hidden) {
+      document.querySelector('#tip').textContent = 'Bağlantı yavaş. Yükleme devam ediyor.';
+      clearInterval(tipTimer);
+    }
+  }, 12000);
+
   const engineScript = document.createElement('script');
   engineScript.src = configTag.dataset.engine;
   engineScript.onerror = () => preview('Oyun dosyaları indirilemedi. Bağlantını kontrol edip yeniden dene.', false);
@@ -153,11 +188,12 @@
         canvas,
         onProgress(current, total) {
           const expected = total || totalBytes;
-          if (expected > 0) updateProgress(Math.min(99, Math.floor(100 * current / expected)), totalBytes * current / expected);
+          if (expected > 0) updateProgress(Math.min(99, Math.floor(100 * current / expected)), current);
         },
       });
       updateProgress(100, totalBytes);
       clearInterval(tipTimer);
+      clearTimeout(startupTimer);
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (!loader.hidden) status.remove();
       }));
