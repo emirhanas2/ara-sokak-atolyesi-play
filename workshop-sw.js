@@ -1,12 +1,13 @@
 'use strict';
 
-const build = "18dbae02cb5d";
+const build = "fa64a1dbd963";
 const scope = self.registration.scope;
 const prefix = 'ara-workshop:' + scope + ':';
 const cacheName = prefix + build;
 const engine = 'game-' + build;
 const gameFiles = new Set([
-  'index.html', engine + '.js', engine + '.wasm', engine + '.pck',
+  'index.html', engine + '.js', engine + '.wasm', engine + '.wasm.zst', engine + '.pck',
+  'wasm-stream.mjs', 'vendor/fzstd/index.mjs',
   engine + '.audio.worklet.js', engine + '.audio.position.worklet.js',
   'workshop-shell.css', 'workshop-shell.js', 'manifest.json',
   'index.icon.png', 'index.apple-touch-icon.png', 'pwa-icon-192.png',
@@ -20,13 +21,45 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
+// The first visit can load some files before this worker controls the page.
+// Copy the browser's successful responses only after the bench is interactive.
+self.addEventListener('message', event => {
+  const message = event.data;
+  if (message?.type !== 'cache-workshop-boot' || message.build !== build ||
+      !event.source?.url.startsWith(scope)) return;
+  const boot = [
+    './', engine + '.js', engine + '.pck', engine + (message.compressed ? '.wasm.zst' : '.wasm'),
+    engine + '.audio.worklet.js', engine + '.audio.position.worklet.js',
+    'workshop-shell.css', 'workshop-shell.js', 'analytics.js', 'analytics-config.js', 'photo-share.js',
+    'wasm-stream.mjs', 'vendor/fzstd/index.mjs', 'index.icon.png', 'manifest.json',
+  ];
+  const shellFiles = new Set([
+    'workshop-shell.css', 'workshop-shell.js', 'analytics.js', 'analytics-config.js', 'photo-share.js', 'wasm-stream.mjs',
+  ]);
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    for (const name of boot) {
+      const key = new URL(name, scope).href;
+      if (await cache.match(key)) continue;
+      const address = new URL(name === './' ? event.source.url : key);
+      if (shellFiles.has(name)) address.searchParams.set('v', build);
+      try {
+        const response = await fetch(address, { cache: 'force-cache', priority: 'low' });
+        if (!response.ok) continue;
+        if (name === './' && !(await response.clone().text()).includes('name="ara-build" content="' + build + '"')) continue;
+        await cache.put(key, response);
+      } catch (_) { /* This page still works if storage or the network is unavailable. */ }
+    }
+  })());
+});
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   const href = new URL(request.url);
   if (request.method !== 'GET' || !href.href.startsWith(scope) || request.headers.has('Range')) return;
   const name = href.pathname.slice(new URL(scope).pathname.length);
   const navigation = request.mode === 'navigate' && (name === '' || name === 'index.html');
-  const theme = /^audio\/theme_(tokyo|kyoto|neon|rainy|zen)\.ogg$/.test(name);
+  const theme = /^audio\/(theme_(tokyo|kyoto|neon|rainy|zen)|warm_workshop(_boss)?)\.ogg$/.test(name);
   if (!navigation && !gameFiles.has(name) && !theme) return;
   const versioned = !navigation && (name.startsWith(engine + '.') || href.searchParams.get('v') === build);
   const key = new URL(navigation ? './' : name, scope).href;

@@ -7,6 +7,20 @@
   const loader = document.querySelector('#loader');
   const configTag = document.querySelector('#godot-config');
   const config = JSON.parse(configTag.textContent);
+  window.araGameplayReady = false;
+  window.araWorkbenchReady = () => {
+    function announce() {
+      if (loader.hidden || window.araGameplayReady) return;
+      if (status.isConnected) {
+        requestAnimationFrame(announce);
+        return;
+      }
+      window.araGameplayReady = true;
+      performance.mark('ara-workbench-ready');
+      prepareOfflineBoot();
+    }
+    requestAnimationFrame(announce);
+  };
   const tips = [
     'Fenerler yanmadan önce tezgâha yeni bir sipariş gelir.',
     'İnatçı köşeleri bırak. Yüzey %94 temizlenince son kiri atölye alır.',
@@ -68,6 +82,13 @@
   }
   new ResizeObserver(resizeCanvas).observe(stage);
   window.addEventListener('resize', resizeCanvas);
+  function prepareOfflineBoot() {
+    if (!('serviceWorker' in navigator) || !config.streamWasm) return;
+    navigator.serviceWorker.ready.then(registration => {
+      registration.active?.postMessage({ type: 'cache-workshop-boot', build, compressed: usedCompressedEngine });
+    }).catch(() => {});
+  }
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./workshop-sw.js?v=' + encodeURIComponent(build)).catch(() => {});
   }
@@ -125,6 +146,11 @@
       : '';
   }
   let startupTimer;
+  let bootTimeout;
+  let bootSettled = false;
+  let retryRawEngine = false;
+  let usedCompressedEngine = false;
+  const rawRequested = new URLSearchParams(location.search).get('engine') === 'plain';
   let tipIndex = 0;
   const tipTimer = setInterval(() => {
     tipIndex = (tipIndex + 1) % tips.length;
@@ -132,6 +158,8 @@
   }, 3000);
 
   function preview(reason, showGuide = true) {
+    bootSettled = true;
+    clearTimeout(bootTimeout);
     clearInterval(tipTimer);
     clearTimeout(startupTimer);
     document.body.classList.remove("playing");
@@ -147,7 +175,15 @@
     if (!video.getAttribute('src')) video.src = './clips/workshop-preview.mp4';
     video.play().catch(() => {});
   }
-  document.querySelector('#retry').addEventListener('click', () => location.reload());
+  document.querySelector('#retry').addEventListener('click', () => {
+    if (!retryRawEngine) {
+      location.reload();
+      return;
+    }
+    const retry = new URL(location.href);
+    retry.searchParams.set('engine', 'plain');
+    location.replace(retry.href);
+  });
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     preview('Grafik bağlantısı kesildi. Önizlemeyi izleyebilir veya oyunu yeniden başlatabilirsin.');
@@ -170,10 +206,49 @@
     }
   }, 12000);
 
+  if (!rawRequested && typeof TransformStream === 'function' && config.streamWasm) {
+    const rawName = config.executable + '.wasm';
+    const compressed = fetch('./' + config.streamWasm);
+    const decoder = import(window.araAssetURL('wasm-stream.mjs'));
+    // The request starts while the engine script is still loading. Keep failures handled
+    // until the engine asks for its file, then try the standard binary if needed.
+    const stream = Promise.all([compressed, decoder]).catch(() => null);
+    let usedStream = false;
+    window.araFetchWasm = async file => {
+      if (file !== rawName || usedStream) return fetch(file);
+      usedStream = true;
+      const loaded = await stream;
+      if (!loaded) {
+        compressed.then(response => response.body?.cancel(), () => {}).catch(() => {});
+        return fetch(file);
+      }
+      const [response, codec] = loaded;
+      try {
+        const decoded = codec.wasmResponse(response, config.fileSizes[rawName], () => {
+          if (!bootSettled) {
+            retryRawEngine = true;
+            preview('Sıkıştırılmış oyun dosyası açılamadı. Yeniden denediğinde standart sürüm indirilecek.', false);
+          }
+        });
+        usedCompressedEngine = true;
+        return decoded;
+      } catch (_) {
+        response.body?.cancel().catch(() => {});
+        return fetch(file);
+      }
+    };
+  }
+
+  bootTimeout = setTimeout(() => {
+    retryRawEngine = Boolean(window.araFetchWasm);
+    preview('Oyun dosyaları zamanında hazırlanamadı. Bağlantını kontrol edip yeniden dene.', false);
+  }, 45000);
+
   const engineScript = document.createElement('script');
   engineScript.src = configTag.dataset.engine;
   engineScript.onerror = () => preview('Oyun dosyaları indirilemedi. Bağlantını kontrol edip yeniden dene.', false);
   engineScript.onload = async () => {
+    if (bootSettled) return;
     if (Engine.getMissingFeatures({threads: false}).length) {
       preview('Tarayıcı oyunu başlatmak için gereken grafik özelliklerini desteklemiyor.');
       return;
@@ -191,6 +266,10 @@
           if (expected > 0) updateProgress(Math.min(99, Math.floor(100 * current / expected)), current);
         },
       });
+      if (bootSettled) return;
+      bootSettled = true;
+      clearTimeout(bootTimeout);
+      performance.mark('ara-engine-started');
       updateProgress(100, totalBytes);
       clearInterval(tipTimer);
       clearTimeout(startupTimer);
@@ -198,6 +277,8 @@
         if (!loader.hidden) status.remove();
       }));
     } catch (error) {
+      if (bootSettled) return;
+      retryRawEngine = Boolean(window.araFetchWasm);
       console.error('Ara Sokak Atölyesi:', error);
       preview('Tezgâh başlatılamadı. Önizlemeyi izleyebilir veya yeniden deneyebilirsin.');
     }

@@ -160,7 +160,8 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 			loaded: 0,
 			done: false,
 		};
-		return fetch(file).then(function (response) {
+		const request = raw && globalThis.araFetchWasm ? globalThis.araFetchWasm(file) : fetch(file);
+		return request.then(function (response) {
 			if (!response.ok) {
 				return Promise.reject(new Error(`Failed loading file '${file}'`));
 			}
