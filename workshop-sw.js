@@ -1,6 +1,6 @@
 'use strict';
 
-const build = "4276e12feb07";
+const build = "a1a4c9838b80";
 const scope = self.registration.scope;
 const prefix = 'ara-workshop:' + scope + ':';
 const cacheName = prefix + build;
