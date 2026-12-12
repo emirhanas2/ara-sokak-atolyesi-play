@@ -176,7 +176,7 @@
     document.querySelector('#guide').hidden = !showGuide;
     const video = document.querySelector('#preview');
     video.muted = true;
-    if (!video.getAttribute('src')) video.src = './clips/workshop-preview.mp4';
+    if (!video.getAttribute('src')) video.src = window.araAssetURL('clips/workshop-preview.mp4');
     video.play().catch(() => {});
   }
   document.querySelector('#retry').addEventListener('click', () => {
